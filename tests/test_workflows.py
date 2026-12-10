@@ -97,6 +97,15 @@ class Workflows(unittest.TestCase):
         self.assertIn("schedule_mode == 'whole_plan'", fallback['if'])
         self.assertEqual(fallback['with']['jobs_json'], '${{ needs.plan.outputs.jobs_json }}')
 
+    def test_plan_waits_for_the_bridge_route_in_the_original_run(self):
+        entry = yaml.safe_load((ROOT / '.github/workflows/crcr.yml').read_text())
+        schedule = yaml.safe_load((ROOT / '.github/workflows/_crcr-schedule.yml').read_text())
+        self.assertEqual(entry['env']['CRCR_DEFER_PLAN'], '1')
+        job = schedule['jobs']['plan']
+        self.assertIn('${{ inputs.planning_label }}', job['runs-on'])
+        self.assertTrue(any("'mlu-ci-plan'" in label for label in job['runs-on']))
+        self.assertEqual(job['env']['CRCR_PLANNING_LABEL'], '${{ inputs.planning_label }}')
+
     def test_no_unpinned_remote_actions(self):
         for p in (ROOT / ".github/workflows").glob("*.yml"):
             for action in re.findall(r"uses: ([^\s]+)", p.read_text()):

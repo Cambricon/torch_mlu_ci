@@ -7,6 +7,7 @@ on:
 permissions:
   contents: read
 env:
+  CRCR_DEFER_PLAN: '1'
   SCHEDULING_VERSION: '2'
 jobs:
   admit:

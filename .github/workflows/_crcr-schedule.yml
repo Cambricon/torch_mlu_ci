@@ -32,7 +32,9 @@ env:
 jobs:
   plan:
     name: Plan
-    runs-on: [self-hosted, linux, '${{ inputs.planning_label }}']
+    runs-on: [self-hosted, linux, "${{ startsWith(inputs.planning_label, 'crcr-plan-') && 'mlu-ci-plan' || inputs.planning_label }}", '${{ inputs.planning_label }}']
+    env:
+      CRCR_PLANNING_LABEL: ${{ inputs.planning_label }}
     timeout-minutes: 1440
     permissions:
       contents: read
