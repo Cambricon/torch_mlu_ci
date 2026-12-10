@@ -1,6 +1,5 @@
 name: CRCR CI
-# Keep this condition in sync with Admission and the marker in reconcile-run.yml.
-run-name: ${{ github.event.client_payload.payload.action == 'closed' && 'CRCR CI' || 'CRCR filtered' }}
+run-name: "CRCR - PR #${{ github.event.client_payload.payload.pull_request.number }}"
 on:
   repository_dispatch:
     types: [pull_request]
