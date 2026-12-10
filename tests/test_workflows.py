@@ -52,6 +52,27 @@ class Workflows(unittest.TestCase):
         )
         self.assertEqual(doc["jobs"]["execute"]["uses"], "./.github/workflows/_crcr-schedule.yml")
 
+    def test_post_merge_filter_skips_admission_and_reconciliation_runner_jobs(self):
+        workflows = ROOT / ".github/workflows"
+        entry = yaml.load((workflows / "crcr.yml").read_text(), Loader=yaml.BaseLoader)
+        reconcile = yaml.load(
+            (workflows / "reconcile-run.yml").read_text(), Loader=yaml.BaseLoader
+        )
+        self.assertEqual(entry["on"], {"repository_dispatch": {"types": ["pull_request"]}})
+        closed = "github.event.client_payload.payload.action == 'closed'"
+        self.assertEqual(entry["jobs"]["admit"]["if"], "${{ " + closed + " }}")
+        self.assertEqual(
+            entry["run-name"], "${{ " + closed + " && 'CRCR CI' || 'CRCR filtered' }}"
+        )
+        self.assertEqual(
+            reconcile["on"],
+            {"workflow_run": {"workflows": [entry["name"]], "types": ["completed"]}},
+        )
+        self.assertEqual(
+            reconcile["jobs"]["notify"]["if"],
+            "${{ github.event.workflow_run.display_title != 'CRCR filtered' }}",
+        )
+
     def test_scheduler_orders_layers_and_does_not_treat_reporting_failure_as_business_failure(self):
         doc = yaml.safe_load((ROOT / '.github/workflows/_crcr-schedule.yml').read_text())
         self.assertIn('${{ inputs.planning_label }}', doc['jobs']['plan']['runs-on'])

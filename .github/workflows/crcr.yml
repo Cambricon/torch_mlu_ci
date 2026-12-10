@@ -1,7 +1,9 @@
 name: CRCR CI
+# Keep this condition in sync with Admission and the marker in reconcile-run.yml.
+run-name: ${{ github.event.client_payload.payload.action == 'closed' && 'CRCR CI' || 'CRCR filtered' }}
 on:
   repository_dispatch:
-    types: [pull_request, push]
+    types: [pull_request]
 permissions:
   contents: read
 env:
@@ -9,6 +11,8 @@ env:
 jobs:
   admit:
     name: Admission
+    # PyTorch's merge bot can close a landed PR with merged=false. Bridge verifies the landing.
+    if: ${{ github.event.client_payload.payload.action == 'closed' }}
     runs-on: [self-hosted, linux, mlu-ci-control]
     timeout-minutes: 1440
     outputs:
