@@ -65,7 +65,18 @@ class Workflows(unittest.TestCase):
         entry = yaml.load((workflows / "crcr.yml").read_text(), Loader=yaml.BaseLoader)
         self.assertEqual(entry["on"], {"repository_dispatch": {"types": ["pull_request"]}})
         self.assertEqual(entry["run-name"], "CRCR - PR #${{ github.event.client_payload.payload.pull_request.number }}")
-        self.assertEqual(entry["jobs"]["admit"]["if"], "${{ github.event.client_payload.payload.action == 'closed' }}")
+        admission = entry["jobs"]["admit"]["if"]
+        payload = "github.event.client_payload.payload"
+        self.assertIn(f"{payload}.action == 'closed' &&", admission)
+        self.assertIn(f"toJSON({payload}.pull_request.merged) != 'false'", admission)
+        self.assertIn(
+            f"contains({payload}.pull_request.labels.*.name, 'Merged')", admission
+        )
+        self.assertIn(f"{payload}.sender.type != 'User'", admission)
+        self.assertIn(
+            f"""fromJSON('["pytorchmergebot", "pytorchbot"]'), {payload}.sender.login""",
+            admission,
+        )
 
     def test_scheduler_orders_layers_and_does_not_treat_reporting_failure_as_business_failure(self):
         doc = yaml.safe_load((ROOT / '.github/workflows/_crcr-schedule.yml').read_text())

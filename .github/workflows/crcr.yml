@@ -11,8 +11,20 @@ env:
 jobs:
   admit:
     name: Admission
-    # PyTorch's merge bot can close a landed PR with merged=false. Bridge verifies the landing.
-    if: ${{ github.event.client_payload.payload.action == 'closed' }}
+    # The merge bot can close a landed PR before the Merged label is added.
+    # Keep bot closures and incomplete payloads for Bridge to verify.
+    if: >-
+      ${{
+        github.event.client_payload.payload.action == 'closed' &&
+        (
+          toJSON(github.event.client_payload.payload.pull_request.merged) != 'false' ||
+          toJSON(github.event.client_payload.payload.pull_request.labels) == 'null' ||
+          contains(github.event.client_payload.payload.pull_request.labels.*.name, 'Merged') ||
+          github.event.client_payload.payload.sender.type != 'User' ||
+          github.event.client_payload.payload.sender.login == '' ||
+          contains(fromJSON('["pytorchmergebot", "pytorchbot"]'), github.event.client_payload.payload.sender.login)
+        )
+      }}
     runs-on: [self-hosted, linux, mlu-ci-control]
     timeout-minutes: 1440
     outputs:
