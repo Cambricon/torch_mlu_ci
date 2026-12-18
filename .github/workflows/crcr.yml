@@ -11,16 +11,25 @@ env:
 jobs:
   admit:
     name: Admission
-    # The merge bot can close a landed PR before the Merged label is added.
-    # Keep bot closures and incomplete payloads for Bridge to verify.
+    # Skip explicit stale closures from GitHub Actions before allocating a runner.
+    # Other bots can close a landed PR before adding Merged. Let Bridge recheck.
     if: >-
       ${{
         github.event.client_payload.payload.action == 'closed' &&
         (
           toJSON(github.event.client_payload.payload.pull_request.merged) != 'false' ||
+          github.event.client_payload.payload.pull_request.merged_at != null ||
           toJSON(github.event.client_payload.payload.pull_request.labels) == 'null' ||
           contains(github.event.client_payload.payload.pull_request.labels.*.name, 'Merged') ||
-          github.event.client_payload.payload.sender.type != 'User' ||
+          (
+            github.event.client_payload.payload.sender.type != 'User' &&
+            !(
+              github.event.client_payload.payload.sender.type == 'Bot' &&
+              github.event.client_payload.payload.sender.login == 'github-actions[bot]' &&
+              github.event.client_payload.payload.pull_request.state == 'closed' &&
+              contains(github.event.client_payload.payload.pull_request.labels.*.name, 'Stale')
+            )
+          ) ||
           github.event.client_payload.payload.sender.login == '' ||
           contains(fromJSON('["pytorchmergebot", "pytorchbot"]'), github.event.client_payload.payload.sender.login)
         )

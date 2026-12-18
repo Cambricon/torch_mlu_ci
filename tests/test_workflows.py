@@ -69,6 +69,8 @@ class Workflows(unittest.TestCase):
         payload = "github.event.client_payload.payload"
         self.assertIn(f"{payload}.action == 'closed' &&", admission)
         self.assertIn(f"toJSON({payload}.pull_request.merged) != 'false'", admission)
+        self.assertIn(f"{payload}.pull_request.merged_at != null", admission)
+        self.assertIn(f"toJSON({payload}.pull_request.labels) == 'null'", admission)
         self.assertIn(
             f"contains({payload}.pull_request.labels.*.name, 'Merged')", admission
         )
@@ -76,6 +78,18 @@ class Workflows(unittest.TestCase):
         self.assertIn(
             f"""fromJSON('["pytorchmergebot", "pytorchbot"]'), {payload}.sender.login""",
             admission,
+        )
+        self.assertIn("needs.admit.outputs.accepted == 'true'", entry["jobs"]["execute"]["if"])
+
+    def test_only_explicit_github_actions_stale_closures_bypass_bot_verification(self):
+        entry = yaml.safe_load((ROOT / ".github/workflows/crcr.yml").read_text())
+        admission = entry["jobs"]["admit"]["if"]
+        condition = " ".join(admission.replace("github.event.client_payload.payload.", "").split())
+        self.assertIn(
+            "sender.type != 'User' && !( sender.type == 'Bot' && "
+            "sender.login == 'github-actions[bot]' && pull_request.state == 'closed' && "
+            "contains(pull_request.labels.*.name, 'Stale') )",
+            condition,
         )
 
     def test_scheduler_orders_layers_and_does_not_treat_reporting_failure_as_business_failure(self):
